@@ -3,6 +3,9 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'matkul_page.dart';
 import 'tugas_page.dart';
+import 'screens/beranda/beranda_screen.dart';
+import 'screens/catatan/catatan_screen.dart';
+import 'screens/jadwal/jadwal_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,12 +43,11 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   int _i = 0;
 
-  // Orang 2: ganti placeholder Beranda, Jadwal, Catatan dengan halaman masing-masing
-  static const _pages = <Widget>[
-    Center(child: Text('Beranda')),
+    static const _pages = <Widget>[
+    BerandaScreen(),
     TugasPage(),
-    Center(child: Text('Jadwal')),
-    Center(child: Text('Catatan')),
+    JadwalScreen(),
+    CatatanScreen(),
     MatkulPage(),
   ];
 
