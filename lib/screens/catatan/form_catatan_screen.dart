@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 
-// SEMENTARA: data mata kuliah masih dari file Jadwal.
-// Nanti diganti dengan data tabel `mata_kuliah` milik Reyhan.
-import '../jadwal/jadwal_data.dart';
-import 'catatan_data.dart';
+import '../../models.dart';
+import '../matkul_cache.dart';
 
 /// Form untuk menulis catatan baru, atau mengedit jika [awal] diisi.
-/// Mengembalikan [CatatanItem] lewat Navigator.pop saat disimpan.
+/// Mengembalikan [Catatan] lewat Navigator.pop saat disimpan.
 class FormCatatanScreen extends StatefulWidget {
-  final CatatanItem? awal;
+  final Catatan? awal;
   final int? matkulAwal;
 
   const FormCatatanScreen({super.key, this.awal, this.matkulAwal});
@@ -19,7 +17,6 @@ class FormCatatanScreen extends StatefulWidget {
 
 class _FormCatatanScreenState extends State<FormCatatanScreen> {
   static const Color _indigo = Color(0xFF4F46E5);
-  static const Color _latar = Color(0xFFF8F9FC);
 
   final _kunci = GlobalKey<FormState>();
   final _judul = TextEditingController();
@@ -35,7 +32,8 @@ class _FormCatatanScreenState extends State<FormCatatanScreen> {
     if (awal != null) {
       _judul.text = awal.judul;
       _isi.text = awal.isi;
-      _matkulId = awal.matkulId;
+      // Jika mata kuliahnya sudah tidak ada, biarkan kosong agar dipilih ulang.
+      _matkulId = MatkulCache.cari(awal.matkulId) == null ? null : awal.matkulId;
     } else {
       _matkulId = widget.matkulAwal;
     }
@@ -72,13 +70,13 @@ class _FormCatatanScreenState extends State<FormCatatanScreen> {
       return;
     }
     Navigator.of(context).pop(
-      CatatanItem(
+      Catatan(
         id: widget.awal?.id,
         matkulId: _matkulId!,
         judul: _judul.text.trim(),
         isi: _isi.text.trim(),
         // Saat mengedit, tanggal pembuatan tidak berubah.
-        tanggal: widget.awal?.tanggal ?? tanggalHariIniIso(),
+        tanggal: widget.awal?.tanggal ?? DateTime.now(),
       ),
     );
   }
@@ -86,10 +84,10 @@ class _FormCatatanScreenState extends State<FormCatatanScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _latar,
       appBar: AppBar(
-        backgroundColor: _latar,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         title: Text(
           _mengedit ? 'Edit Catatan' : 'Tambah Catatan',
           style: const TextStyle(fontWeight: FontWeight.w700),
@@ -116,8 +114,8 @@ class _FormCatatanScreenState extends State<FormCatatanScreen> {
               decoration: _dekorasi('Mata Kuliah'),
               hint: const Text('Pilih mata kuliah'),
               items: [
-                for (final m in matkulContoh)
-                  DropdownMenuItem(value: m.id, child: Text(m.nama)),
+                for (final m in MatkulCache.semua)
+                  DropdownMenuItem(value: m.id!, child: Text(m.nama)),
               ],
               onChanged: (nilai) => setState(() => _matkulId = nilai),
               validator: (v) => v == null ? 'Mata kuliah wajib dipilih' : null,

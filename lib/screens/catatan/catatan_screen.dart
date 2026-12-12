@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-// SEMENTARA: data mata kuliah masih dari file Jadwal.
-// Nanti diganti dengan data tabel `mata_kuliah` milik Reyhan.
-import '../jadwal/jadwal_data.dart';
+import '../../helpers.dart';
+import '../../models.dart';
+import '../matkul_cache.dart';
 import 'catatan_data.dart';
 import 'form_catatan_screen.dart';
 
@@ -21,12 +21,9 @@ const List<String> _bulanSingkat = [
   'Des',
 ];
 
-/// "2026-12-07" -> "7 Des 2026".
-String _tanggalSingkat(String iso) {
-  final bagian = iso.split('-');
-  final bulan = int.parse(bagian[1]);
-  return '${int.parse(bagian[2])} ${_bulanSingkat[bulan - 1]} ${bagian[0]}';
-}
+/// Contoh: 2026-12-07 -> "7 Des 2026".
+String _tanggalSingkat(DateTime d) =>
+    '${d.day} ${_bulanSingkat[d.month - 1]} ${d.year}';
 
 class CatatanScreen extends StatefulWidget {
   const CatatanScreen({super.key});
@@ -37,13 +34,18 @@ class CatatanScreen extends StatefulWidget {
 
 class _CatatanScreenState extends State<CatatanScreen> {
   static const Color _indigo = Color(0xFF4F46E5);
-  static const Color _latar = Color(0xFFF8F9FC);
   static const Color _garis = Color(0xFFE5E7EB);
   static const Color _merah = Color(0xFFDC2626);
 
   final _cari = TextEditingController();
   int? _filterId; // null = semua mata kuliah
   String _kata = '';
+
+  @override
+  void initState() {
+    super.initState();
+    CatatanStore.instance.muat();
+  }
 
   @override
   void dispose() {
@@ -57,8 +59,23 @@ class _CatatanScreenState extends State<CatatanScreen> {
     );
   }
 
+  /// Setelah menyimpan, pastikan catatan yang baru disimpan langsung terlihat.
+  void _tampilkan(Catatan c) {
+    _cari.clear();
+    setState(() {
+      _kata = '';
+      if (_filterId != null) {
+        _filterId = c.matkulId;
+      }
+    });
+  }
+
   Future<void> _tambah() async {
-    final hasil = await Navigator.of(context).push<CatatanItem>(
+    if (MatkulCache.semua.isEmpty) {
+      _pesan('Tambahkan mata kuliah dulu di menu Matkul');
+      return;
+    }
+    final hasil = await Navigator.of(context).push<Catatan>(
       MaterialPageRoute(
         builder: (_) => FormCatatanScreen(matkulAwal: _filterId),
       ),
@@ -66,60 +83,38 @@ class _CatatanScreenState extends State<CatatanScreen> {
     if (hasil == null || !mounted) {
       return;
     }
-    CatatanStore.instance.tambah(hasil);
-    // Pastikan catatan baru langsung terlihat.
-    _cari.clear();
-    setState(() {
-      _kata = '';
-      if (_filterId != null) {
-        _filterId = hasil.matkulId;
-      }
-    });
+    await CatatanStore.instance.tambah(hasil);
+    if (!mounted) {
+      return;
+    }
+    _tampilkan(hasil);
     _pesan('Catatan disimpan');
   }
 
-  Future<void> _ubah(CatatanItem item) async {
-    final hasil = await Navigator.of(context).push<CatatanItem>(
+  Future<void> _ubah(Catatan item) async {
+    final hasil = await Navigator.of(context).push<Catatan>(
       MaterialPageRoute(builder: (_) => FormCatatanScreen(awal: item)),
     );
     if (hasil == null || !mounted) {
       return;
     }
-    CatatanStore.instance.ubah(hasil);
-    _cari.clear();
-    setState(() {
-      _kata = '';
-      if (_filterId != null) {
-        _filterId = hasil.matkulId;
-      }
-    });
+    await CatatanStore.instance.ubah(hasil);
+    if (!mounted) {
+      return;
+    }
+    _tampilkan(hasil);
     _pesan('Perubahan disimpan');
   }
 
-  Future<void> _hapus(CatatanItem item) async {
-    final yakin = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.delete_outline, color: _merah, size: 32),
-        title: const Text('Hapus data ini?'),
-        content: const Text('Data yang dihapus tidak dapat dikembalikan.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: _merah),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
-    );
-    if (yakin != true || !mounted) {
+  Future<void> _hapus(Catatan item) async {
+    final yakin = await konfirmasiHapus(context);
+    if (!yakin || !mounted) {
       return;
     }
-    CatatanStore.instance.hapus(item.id!);
+    await CatatanStore.instance.hapus(item.id!);
+    if (!mounted) {
+      return;
+    }
     _pesan('Catatan dihapus');
   }
 
@@ -146,10 +141,10 @@ class _CatatanScreenState extends State<CatatanScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _latar,
       appBar: AppBar(
-        backgroundColor: _latar,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         title: const Text(
           'Catatan',
           style: TextStyle(fontWeight: FontWeight.w700),
@@ -164,6 +159,9 @@ class _CatatanScreenState extends State<CatatanScreen> {
       body: ListenableBuilder(
         listenable: CatatanStore.instance,
         builder: (context, _) {
+          if (!CatatanStore.instance.dimuat) {
+            return const Center(child: CircularProgressIndicator());
+          }
           final semua = CatatanStore.instance.kelompok();
           final tampil = _saring(semua);
           return Column(
@@ -251,7 +249,7 @@ class _CatatanScreenState extends State<CatatanScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         children: [
           chip('Semua', null),
-          for (final m in matkulContoh) ...[
+          for (final m in MatkulCache.semua) ...[
             const SizedBox(width: 8),
             chip(m.nama, m.id),
           ],
@@ -261,6 +259,18 @@ class _CatatanScreenState extends State<CatatanScreen> {
   }
 
   Widget _kosong({required bool adaData}) {
+    final belumAdaMatkul = MatkulCache.semua.isEmpty;
+    final judul = belumAdaMatkul
+        ? 'Belum ada mata kuliah'
+        : adaData
+            ? 'Tidak ada catatan yang cocok'
+            : 'Belum ada catatan';
+    final isi = belumAdaMatkul
+        ? 'Tambahkan mata kuliah di menu Matkul, lalu kembali ke sini '
+            'untuk menulis catatan.'
+        : adaData
+            ? 'Coba kata kunci lain atau pilih mata kuliah yang berbeda.'
+            : 'Ketuk tombol + untuk menulis catatan pertama.';
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -270,14 +280,12 @@ class _CatatanScreenState extends State<CatatanScreen> {
             const Icon(Icons.edit_note, size: 48, color: _indigo),
             const SizedBox(height: 12),
             Text(
-              adaData ? 'Tidak ada catatan yang cocok' : 'Belum ada catatan',
+              judul,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 4),
             Text(
-              adaData
-                  ? 'Coba kata kunci lain atau pilih mata kuliah yang berbeda.'
-                  : 'Ketuk tombol + untuk menulis catatan pertama.',
+              isi,
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
             ),
@@ -289,7 +297,8 @@ class _CatatanScreenState extends State<CatatanScreen> {
 
   /// Satu kelompok: judul mata kuliah, lalu kartu catatan dalam dua kolom.
   List<Widget> _kelompok(KelompokCatatan k) {
-    final matkul = cariMatkul(k.matkulId);
+    final matkul = MatkulCache.cari(k.matkulId);
+    final warna = warnaMatkul(matkul);
     return [
       Padding(
         padding: const EdgeInsets.only(top: 8, bottom: 10),
@@ -298,15 +307,12 @@ class _CatatanScreenState extends State<CatatanScreen> {
             Container(
               width: 10,
               height: 10,
-              decoration: BoxDecoration(
-                color: matkul.warna,
-                shape: BoxShape.circle,
-              ),
+              decoration: BoxDecoration(color: warna, shape: BoxShape.circle),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                matkul.nama,
+                matkul?.nama ?? 'Mata kuliah',
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -328,7 +334,7 @@ class _CatatanScreenState extends State<CatatanScreen> {
             runSpacing: 12,
             children: [
               for (final c in k.catatan)
-                SizedBox(width: lebar, child: _kartu(c, matkul)),
+                SizedBox(width: lebar, child: _kartu(c, warna)),
             ],
           );
         },
@@ -337,15 +343,15 @@ class _CatatanScreenState extends State<CatatanScreen> {
     ];
   }
 
-  Widget _kartu(CatatanItem c, MatkulOpsi matkul) {
+  Widget _kartu(Catatan c, Color warna) {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
       clipBehavior: Clip.antiAlias,
-      color: matkul.warna.withValues(alpha: 0.10),
+      color: warna.withValues(alpha: 0.10),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: matkul.warna.withValues(alpha: 0.25)),
+        side: BorderSide(color: warna.withValues(alpha: 0.25)),
       ),
       child: InkWell(
         onTap: () => _ubah(c),
@@ -402,7 +408,7 @@ class _CatatanScreenState extends State<CatatanScreen> {
     );
   }
 
-  Widget _menu(CatatanItem c) {
+  Widget _menu(Catatan c) {
     return PopupMenuButton<String>(
       onSelected: (pilihan) {
         if (pilihan == 'edit') {

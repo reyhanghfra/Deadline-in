@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../models.dart';
+import '../matkul_cache.dart';
 import 'jadwal_data.dart';
 
 /// Form untuk menambah jadwal baru, atau mengedit jika [awal] diisi.
-/// Mengembalikan [JadwalItem] lewat Navigator.pop saat disimpan.
+/// Mengembalikan [Jadwal] lewat Navigator.pop saat disimpan.
 class FormJadwalScreen extends StatefulWidget {
-  final JadwalItem? awal;
+  final Jadwal? awal;
   final String? hariAwal;
 
   const FormJadwalScreen({super.key, this.awal, this.hariAwal});
@@ -16,7 +18,6 @@ class FormJadwalScreen extends StatefulWidget {
 
 class _FormJadwalScreenState extends State<FormJadwalScreen> {
   static const Color _indigo = Color(0xFF4F46E5);
-  static const Color _latar = Color(0xFFF8F9FC);
 
   final _kunci = GlobalKey<FormState>();
   final _ruangan = TextEditingController();
@@ -33,7 +34,8 @@ class _FormJadwalScreenState extends State<FormJadwalScreen> {
     super.initState();
     final awal = widget.awal;
     if (awal != null) {
-      _matkulId = awal.matkulId;
+      // Jika mata kuliahnya sudah tidak ada, biarkan kosong agar dipilih ulang.
+      _matkulId = MatkulCache.cari(awal.matkulId) == null ? null : awal.matkulId;
       _hari = awal.hari;
       _ruangan.text = awal.ruangan;
       _jamMulai.text = awal.jamMulai;
@@ -95,7 +97,7 @@ class _FormJadwalScreenState extends State<FormJadwalScreen> {
       return;
     }
     Navigator.of(context).pop(
-      JadwalItem(
+      Jadwal(
         id: widget.awal?.id,
         matkulId: _matkulId!,
         hari: _hari!,
@@ -108,13 +110,13 @@ class _FormJadwalScreenState extends State<FormJadwalScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final matkul = _matkulId == null ? null : cariMatkul(_matkulId!);
+    final matkul = _matkulId == null ? null : MatkulCache.cari(_matkulId!);
 
     return Scaffold(
-      backgroundColor: _latar,
       appBar: AppBar(
-        backgroundColor: _latar,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         title: Text(
           _mengedit ? 'Edit Jadwal' : 'Tambah Jadwal',
           style: const TextStyle(fontWeight: FontWeight.w700),
@@ -131,8 +133,8 @@ class _FormJadwalScreenState extends State<FormJadwalScreen> {
               decoration: _dekorasi('Mata Kuliah'),
               hint: const Text('Pilih mata kuliah'),
               items: [
-                for (final m in matkulContoh)
-                  DropdownMenuItem(value: m.id, child: Text(m.nama)),
+                for (final m in MatkulCache.semua)
+                  DropdownMenuItem(value: m.id!, child: Text(m.nama)),
               ],
               onChanged: (nilai) => setState(() => _matkulId = nilai),
               validator: (v) => v == null ? 'Mata kuliah wajib dipilih' : null,

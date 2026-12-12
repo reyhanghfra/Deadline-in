@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../helpers.dart';
+import '../../models.dart';
+import '../matkul_cache.dart';
 import 'form_jadwal_screen.dart';
 import 'jadwal_data.dart';
 
@@ -12,7 +15,6 @@ class JadwalScreen extends StatefulWidget {
 
 class _JadwalScreenState extends State<JadwalScreen> {
   static const Color _indigo = Color(0xFF4F46E5);
-  static const Color _latar = Color(0xFFF8F9FC);
   static const Color _garis = Color(0xFFE5E7EB);
   static const Color _merah = Color(0xFFDC2626);
   static const List<String> _singkat = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
@@ -33,11 +35,12 @@ class _JadwalScreenState extends State<JadwalScreen> {
       _senin = hariIni.subtract(Duration(days: sekarang.weekday - 1));
       _indeks = sekarang.weekday - 1;
     }
+    JadwalStore.instance.muat();
   }
 
   DateTime get _tanggalDipilih => _senin.add(Duration(days: _indeks));
 
-  bool _sedangBerlangsung(JadwalItem j) {
+  bool _sedangBerlangsung(Jadwal j) {
     final sekarang = DateTime.now();
     final tanggal = _tanggalDipilih;
     final hariIni = tanggal.year == sekarang.year &&
@@ -57,7 +60,11 @@ class _JadwalScreenState extends State<JadwalScreen> {
   }
 
   Future<void> _tambah() async {
-    final hasil = await Navigator.of(context).push<JadwalItem>(
+    if (MatkulCache.semua.isEmpty) {
+      _pesan('Tambahkan mata kuliah dulu di menu Matkul');
+      return;
+    }
+    final hasil = await Navigator.of(context).push<Jadwal>(
       MaterialPageRoute(
         builder: (_) => FormJadwalScreen(hariAwal: daftarHari[_indeks]),
       ),
@@ -65,57 +72,48 @@ class _JadwalScreenState extends State<JadwalScreen> {
     if (hasil == null || !mounted) {
       return;
     }
-    JadwalStore.instance.tambah(hasil);
+    await JadwalStore.instance.tambah(hasil);
+    if (!mounted) {
+      return;
+    }
     setState(() => _indeks = daftarHari.indexOf(hasil.hari));
     _pesan('Jadwal disimpan');
   }
 
-  Future<void> _ubah(JadwalItem item) async {
-    final hasil = await Navigator.of(context).push<JadwalItem>(
+  Future<void> _ubah(Jadwal item) async {
+    final hasil = await Navigator.of(context).push<Jadwal>(
       MaterialPageRoute(builder: (_) => FormJadwalScreen(awal: item)),
     );
     if (hasil == null || !mounted) {
       return;
     }
-    JadwalStore.instance.ubah(hasil);
+    await JadwalStore.instance.ubah(hasil);
+    if (!mounted) {
+      return;
+    }
     setState(() => _indeks = daftarHari.indexOf(hasil.hari));
     _pesan('Perubahan disimpan');
   }
 
-  Future<void> _hapus(JadwalItem item) async {
-    final yakin = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.delete_outline, color: _merah, size: 32),
-        title: const Text('Hapus data ini?'),
-        content: const Text('Data yang dihapus tidak dapat dikembalikan.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: _merah),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
-    );
-    if (yakin != true || !mounted) {
+  Future<void> _hapus(Jadwal item) async {
+    final yakin = await konfirmasiHapus(context);
+    if (!yakin || !mounted) {
       return;
     }
-    JadwalStore.instance.hapus(item.id!);
+    await JadwalStore.instance.hapus(item.id!);
+    if (!mounted) {
+      return;
+    }
     _pesan('Jadwal dihapus');
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _latar,
       appBar: AppBar(
-        backgroundColor: _latar,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         title: const Text(
           'Jadwal',
           style: TextStyle(fontWeight: FontWeight.w700),
@@ -130,6 +128,9 @@ class _JadwalScreenState extends State<JadwalScreen> {
       body: ListenableBuilder(
         listenable: JadwalStore.instance,
         builder: (context, _) {
+          if (!JadwalStore.instance.dimuat) {
+            return const Center(child: CircularProgressIndicator());
+          }
           final hari = daftarHari[_indeks];
           final daftar = JadwalStore.instance.untukHari(hari);
           return Column(
@@ -225,24 +226,36 @@ class _JadwalScreenState extends State<JadwalScreen> {
   }
 
   Widget _kosong() {
-    return const Center(
+    final belumAdaMatkul = MatkulCache.semua.isEmpty;
+    return Center(
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.event_available_outlined, size: 48, color: _indigo),
-            SizedBox(height: 12),
-            Text(
-              'Tidak ada kelas hari ini',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            Icon(
+              belumAdaMatkul
+                  ? Icons.menu_book_outlined
+                  : Icons.event_available_outlined,
+              size: 48,
+              color: _indigo,
             ),
-            SizedBox(height: 4),
+            const SizedBox(height: 12),
             Text(
-              'Gunakan waktu luang untuk belajar mandiri atau beristirahat. '
-              'Ketuk tombol + untuk menambah jadwal.',
+              belumAdaMatkul
+                  ? 'Belum ada mata kuliah'
+                  : 'Tidak ada kelas hari ini',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              belumAdaMatkul
+                  ? 'Tambahkan mata kuliah di menu Matkul, lalu kembali ke sini '
+                      'untuk menyusun jadwal.'
+                  : 'Gunakan waktu luang untuk belajar mandiri atau '
+                      'beristirahat. Ketuk tombol + untuk menambah jadwal.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+              style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
             ),
           ],
         ),
@@ -250,8 +263,9 @@ class _JadwalScreenState extends State<JadwalScreen> {
     );
   }
 
-  Widget _baris(JadwalItem j) {
-    final matkul = cariMatkul(j.matkulId);
+  Widget _baris(Jadwal j) {
+    final matkul = MatkulCache.cari(j.matkulId);
+    final warna = warnaMatkul(matkul);
     final berlangsung = _sedangBerlangsung(j);
 
     return Row(
@@ -299,7 +313,7 @@ class _JadwalScreenState extends State<JadwalScreen> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(width: 5, color: matkul.warna),
+                    Container(width: 5, color: warna),
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
@@ -310,7 +324,7 @@ class _JadwalScreenState extends State<JadwalScreen> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    matkul.nama,
+                                    matkul?.nama ?? 'Mata kuliah',
                                     style: const TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,
@@ -322,7 +336,7 @@ class _JadwalScreenState extends State<JadwalScreen> {
                               ],
                             ),
                             Text(
-                              matkul.dosen,
+                              matkul?.dosen ?? '',
                               style: const TextStyle(
                                 fontSize: 13,
                                 color: Color(0xFF6B7280),
@@ -378,7 +392,7 @@ class _JadwalScreenState extends State<JadwalScreen> {
     );
   }
 
-  Widget _menu(JadwalItem j) {
+  Widget _menu(Jadwal j) {
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_vert, size: 20),
       padding: EdgeInsets.zero,
