@@ -8,7 +8,7 @@ import '../jadwal/jadwal_data.dart';
 import '../matkul_cache.dart';
 
 /// Nama yang tampil pada sapaan di bagian atas Beranda.
-const String _namaPengguna = 'Octavian';
+const String _namaPengguna = 'Mahasiswa';
 
 class BerandaScreen extends StatefulWidget {
   const BerandaScreen({super.key});
@@ -63,7 +63,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final sekarang = DateTime.now();
     final batas = sekarang.add(const Duration(days: 7));
     return _aktif
-        .where((t) => !t.deadline.isBefore(sekarang) && t.deadline.isBefore(batas))
+        .where(
+          (t) => !t.deadline.isBefore(sekarang) && t.deadline.isBefore(batas),
+        )
         .length;
   }
 
@@ -403,10 +405,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
               : 'Semua tugas sudah selesai. Kerja bagus!',
         )
       else
-        for (final t in daftar) ...[
-          _kartuTugas(t),
-          const SizedBox(height: 12),
-        ],
+        for (final t in daftar) ...[_kartuTugas(t), const SizedBox(height: 12)],
     ];
   }
 
@@ -422,7 +421,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final mk = {for (final m in MatkulCache.semua) m.id!: m};
     final berubah = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => TugasDetail(t: t, mk: mk)),
+      MaterialPageRoute(
+        builder: (_) => TugasDetail(t: t, mk: mk),
+      ),
     );
     if (berubah == true) _muat();
   }
@@ -435,85 +436,89 @@ class _BerandaScreenState extends State<BerandaScreen> {
     return GestureDetector(
       onTap: () => _bukaDetail(t),
       child: Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _garis),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Flexible(
-                child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: _garis),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: warnaMk.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      matkul?.nama ?? 'Mata kuliah',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: warnaMk,
+                      ),
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: warnaMk.withValues(alpha: 0.12),
+                    color: warnaTenggat.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    matkul?.nama ?? 'Mata kuliah',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    sisaWaktu(t.deadline),
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
-                      color: warnaMk,
+                      color: warnaTenggat,
                     ),
                   ),
                 ),
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                decoration: BoxDecoration(
-                  color: warnaTenggat.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  sisaWaktu(t.deadline),
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: warnaTenggat,
-                  ),
-                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              t.judul,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+            if (t.deskripsi.trim().isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                t.deskripsi,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: _abu),
               ),
             ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            t.judul,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-          if (t.deskripsi.trim().isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              t.deskripsi,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, color: _abu),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Icon(Icons.flag_outlined, size: 15, color: warnaTenggat),
+                const SizedBox(width: 4),
+                Text(
+                  '${t.statusTampil}  ·  Prioritas ${t.prioritas}',
+                  style: const TextStyle(fontSize: 12, color: _abu),
+                ),
+              ],
             ),
           ],
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Icon(Icons.flag_outlined, size: 15, color: warnaTenggat),
-              const SizedBox(width: 4),
-              Text(
-                '${t.statusTampil}  ·  Prioritas ${t.prioritas}',
-                style: const TextStyle(fontSize: 12, color: _abu),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
-    ));
+    );
   }
 }
