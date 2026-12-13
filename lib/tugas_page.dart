@@ -5,13 +5,20 @@ import 'database_helper.dart';
 import 'helpers.dart';
 import 'models.dart';
 
+const _indigo = Color(0xFF4F46E5);
+const _merah = Color(0xFFDC2626);
 const statusList = ['Belum Selesai', 'Sedang Dikerjakan', 'Selesai'];
 const _prioritas = ['Rendah', 'Sedang', 'Tinggi'];
 const _warnaStatus = {
-  'Belum Selesai': Colors.grey,
-  'Sedang Dikerjakan': Colors.blue,
-  'Selesai': Colors.green,
-  'Terlambat': Colors.red,
+  'Belum Selesai': Color(0xFF6B7280),
+  'Sedang Dikerjakan': Color(0xFF2563EB),
+  'Selesai': Color(0xFF16A34A),
+  'Terlambat': _merah,
+};
+const _warnaPrio = {
+  'Rendah': Color(0xFF15803D),
+  'Sedang': Color(0xFFB45309),
+  'Tinggi': Color(0xFFB91C1C),
 };
 
 class TugasPage extends StatefulWidget {
@@ -54,6 +61,16 @@ class _TugasPageState extends State<TugasPage> {
     }
   }
 
+  Future<void> _centang(Tugas t, bool selesai) async {
+    await (await DB.db).update(
+      'tugas',
+      {'status': selesai ? 'Selesai' : 'Belum Selesai'},
+      where: 'id = ?',
+      whereArgs: [t.id],
+    );
+    _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final list = _data
@@ -64,16 +81,29 @@ class _TugasPageState extends State<TugasPage> {
         )
         .toList();
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Tugas'),
-        backgroundColor: Colors.transparent,
-      ),
+      appBar: AppBar(title: const Text('Tugas')),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _buka(TugasForm(mk: _mk.values.toList())),
         child: const Icon(Icons.add),
       ),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+            child: Row(
+              children: [
+                const Text(
+                  'Filter Mata Kuliah',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const Spacer(),
+                Text(
+                  '${_data.where((t) => t.status != 'Selesai').length} Tugas Aktif',
+                  style: const TextStyle(color: _indigo, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: DropdownButtonFormField<int?>(
@@ -100,6 +130,11 @@ class _TugasPageState extends State<TugasPage> {
                     child: ChoiceChip(
                       label: Text(s),
                       selected: _status == s,
+                      showCheckmark: false,
+                      selectedColor: _indigo,
+                      labelStyle: TextStyle(
+                        color: _status == s ? Colors.white : null,
+                      ),
                       onSelected: (_) => setState(() => _status = s),
                     ),
                   ),
@@ -110,24 +145,96 @@ class _TugasPageState extends State<TugasPage> {
             child: list.isEmpty
                 ? const Center(child: Text('Tidak ada tugas'))
                 : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 88),
                     itemCount: list.length,
                     itemBuilder: (_, i) {
                       final t = list[i];
+                      final m = _mk[t.matkulId]!;
                       final s = t.statusTampil;
+                      final selesai = s == 'Selesai';
+                      final terlambat = s == 'Terlambat';
                       return Card(
-                        child: ListTile(
+                        color: selesai ? const Color(0xFFEEF2FF) : null,
+                        shape: terlambat
+                            ? RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: BorderSide(
+                                  color: _merah.withValues(alpha: .5),
+                                ),
+                              )
+                            : null,
+                        child: InkWell(
                           onTap: () => _buka(TugasDetail(t: t, mk: _mk)),
-                          title: Text(t.judul),
-                          subtitle: Text(
-                            '${_mk[t.matkulId]!.nama} · ${t.prioritas}\n${sisaWaktu(t.deadline)}',
-                          ),
-                          isThreeLine: true,
-                          trailing: Text(
-                            s,
-                            style: TextStyle(
-                              color: _warnaStatus[s],
-                              fontWeight: FontWeight.bold,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(4, 8, 12, 12),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Checkbox(
+                                  value: selesai,
+                                  onChanged: (v) => _centang(t, v!),
+                                ),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const SizedBox(height: 10),
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              t.judul,
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                                decoration: selesai
+                                                    ? TextDecoration.lineThrough
+                                                    : null,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          tag(s, _warnaStatus[s]!),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        children: [
+                                          tag(m.nama, Color(m.warna)),
+                                          tag(
+                                            t.prioritas,
+                                            _warnaPrio[t.prioritas]!,
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.calendar_today_outlined,
+                                            size: 14,
+                                            color: terlambat
+                                                ? _merah
+                                                : Colors.grey,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            sisaWaktu(t.deadline),
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: terlambat ? _merah : null,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -149,6 +256,7 @@ class TugasDetail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = mk[t.matkulId]!;
+    final s = t.statusTampil;
 
     Future<void> edit() async {
       final ok = await Navigator.push<bool>(
@@ -187,38 +295,95 @@ class TugasDetail extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(t.judul, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 12),
-          for (final r in {
-            'Mata Kuliah': m.nama,
-            'Status': t.statusTampil,
-            'Deadline': '${tglJam(t.deadline)} WIB',
-            'Sisa waktu': sisaWaktu(t.deadline),
-            'Prioritas': t.prioritas,
-            'Dosen': m.dosen,
-          }.entries)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(width: 110, child: Text(r.key)),
-                  Expanded(
-                    child: Text(
-                      r.value,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      tag(
+                        m.nama,
+                        Color(m.warna),
+                        ikon: Icons.menu_book_outlined,
+                      ),
+                      tag(s, _warnaStatus[s]!, ikon: Icons.schedule),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    t.judul,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
               ),
             ),
-          const SizedBox(height: 16),
-          const Text(
-            'Deskripsi',
-            style: TextStyle(fontWeight: FontWeight.bold),
           ),
-          const SizedBox(height: 4),
-          Text(t.deskripsi.isEmpty ? '-' : t.deskripsi),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  for (final (ikon, k, v) in [
+                    (
+                      Icons.calendar_today_outlined,
+                      'Deadline',
+                      '${tglJam(t.deadline)} WIB',
+                    ),
+                    (Icons.timer_outlined, 'Sisa waktu', sisaWaktu(t.deadline)),
+                    (Icons.flag_outlined, 'Prioritas', t.prioritas),
+                    (Icons.person_outline, 'Dosen', m.dosen),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          Icon(ikon, size: 18, color: _indigo),
+                          const SizedBox(width: 10),
+                          SizedBox(width: 90, child: Text(k)),
+                          Expanded(
+                            child: Text(
+                              v,
+                              textAlign: TextAlign.end,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: k == 'Sisa waktu'
+                                    ? (s == 'Terlambat'
+                                          ? _merah
+                                          : const Color(0xFFD97706))
+                                    : null,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 12, 4, 8),
+            child: Text(
+              'Deskripsi',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: SizedBox(
+                width: double.infinity,
+                child: Text(t.deskripsi.isEmpty ? '-' : t.deskripsi),
+              ),
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: t.status == 'Selesai'
@@ -227,6 +392,9 @@ class TugasDetail extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF16A34A),
+                  ),
                   onPressed: selesai,
                   icon: const Icon(Icons.check_circle_outline),
                   label: const Text('Tandai Selesai'),
@@ -301,92 +469,142 @@ class _TugasFormState extends State<TugasForm> {
     if (mounted) Navigator.pop(context, true);
   }
 
+  Future<void> _hapus() async {
+    if (!await konfirmasiHapus(context)) return;
+    await (await DB.db).delete(
+      'tugas',
+      where: 'id = ?',
+      whereArgs: [widget.t!.id],
+    );
+    if (mounted) Navigator.pop(context, true);
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(widget.t == null ? 'Tambah Tugas' : 'Edit Tugas'),
-    ),
-    body: Form(
-      key: _key,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          TextFormField(
-            controller: _judul,
-            maxLength: 100,
-            decoration: const InputDecoration(labelText: 'Judul Tugas'),
-            validator: wajib,
-          ),
-          DropdownButtonFormField<int>(
-            initialValue: _mkId,
-            decoration: const InputDecoration(labelText: 'Mata Kuliah'),
-            hint: Text(
-              widget.mk.isEmpty
-                  ? 'Tambah mata kuliah dulu di menu Matkul'
-                  : 'Pilih mata kuliah',
+  Widget build(BuildContext context) {
+    final edit = widget.t != null;
+    return Scaffold(
+      appBar: AppBar(title: Text(edit ? 'Edit Tugas' : 'Tambah Tugas')),
+      body: Form(
+        key: _key,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            isian(
+              'Judul Tugas',
+              TextFormField(
+                controller: _judul,
+                maxLength: 100,
+                decoration: const InputDecoration(
+                  hintText: 'Masukkan judul tugas...',
+                  helperText: 'Maksimal 100 karakter',
+                  counterText: '',
+                ),
+                validator: wajib,
+              ),
             ),
-            items: [
-              for (final m in widget.mk)
-                DropdownMenuItem(value: m.id!, child: Text(m.nama)),
-            ],
-            onChanged: (v) => _mkId = v,
-            validator: (v) => v == null ? 'Pilih mata kuliah' : null,
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _desk,
-            maxLines: 3,
-            decoration: const InputDecoration(labelText: 'Deskripsi'),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _pilihTgl,
-                  icon: const Icon(Icons.calendar_today),
-                  label: Text(DateFormat('dd MMM yyyy', 'id_ID').format(_tgl)),
+            isian(
+              'Mata Kuliah',
+              DropdownButtonFormField<int>(
+                initialValue: _mkId,
+                isExpanded: true,
+                hint: Text(
+                  widget.mk.isEmpty
+                      ? 'Tambah mata kuliah dulu di menu Matkul'
+                      : 'Pilih mata kuliah...',
+                ),
+                items: [
+                  for (final m in widget.mk)
+                    DropdownMenuItem(value: m.id!, child: Text(m.nama)),
+                ],
+                onChanged: (v) => _mkId = v,
+                validator: (v) => v == null ? 'Pilih mata kuliah' : null,
+              ),
+            ),
+            isian(
+              'Deskripsi',
+              TextFormField(
+                controller: _desk,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  hintText: 'Catatan atau detail tugas...',
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _pilihJam,
-                  icon: const Icon(Icons.access_time),
-                  label: Text(DateFormat('HH:mm').format(_tgl)),
+            ),
+            isian(
+              'Tanggal Deadline',
+              InkWell(
+                onTap: _pilihTgl,
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.calendar_today_outlined),
+                  ),
+                  child: Text(DateFormat('dd MMMM yyyy', 'id_ID').format(_tgl)),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const Text('Prioritas'),
-          const SizedBox(height: 8),
-          SegmentedButton<String>(
-            segments: [
-              for (final p in _prioritas)
-                ButtonSegment(value: p, label: Text(p)),
-            ],
-            selected: {_prio},
-            onSelectionChanged: (s) => setState(() => _prio = s.first),
-          ),
-          const SizedBox(height: 16),
-          DropdownButtonFormField<String>(
-            initialValue: _status,
-            decoration: const InputDecoration(labelText: 'Status'),
-            items: [
-              for (final s in statusList)
-                DropdownMenuItem(value: s, child: Text(s)),
-            ],
-            onChanged: (v) => _status = v!,
-          ),
-          const SizedBox(height: 24),
-          FilledButton(onPressed: _simpan, child: const Text('Simpan Tugas')),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-        ],
+            ),
+            isian(
+              'Jam Deadline',
+              InkWell(
+                onTap: _pilihJam,
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.access_time),
+                  ),
+                  child: Text(DateFormat('HH:mm').format(_tgl)),
+                ),
+              ),
+            ),
+            isian(
+              'Prioritas',
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  style: SegmentedButton.styleFrom(
+                    selectedBackgroundColor: _indigo,
+                    selectedForegroundColor: Colors.white,
+                  ),
+                  segments: [
+                    for (final p in _prioritas)
+                      ButtonSegment(value: p, label: Text(p)),
+                  ],
+                  selected: {_prio},
+                  onSelectionChanged: (s) => setState(() => _prio = s.first),
+                ),
+              ),
+            ),
+            isian(
+              'Status',
+              DropdownButtonFormField<String>(
+                initialValue: _status,
+                items: [
+                  for (final s in statusList)
+                    DropdownMenuItem(value: s, child: Text(s)),
+                ],
+                onChanged: (v) => _status = v!,
+              ),
+            ),
+            if (edit)
+              TextButton.icon(
+                onPressed: _hapus,
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFFB91C1C),
+                ),
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Hapus Tugas'),
+              ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: _simpan,
+              child: Text(edit ? 'Simpan Perubahan' : 'Simpan Tugas'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Batal'),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
