@@ -1,6 +1,8 @@
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'dummy_data.dart';
+
 class DB {
   static Database? _db;
 
@@ -8,6 +10,14 @@ class DB {
     join(await getDatabasesPath(), 'deadline_in.db'),
     version: 1,
     onConfigure: (d) => d.execute('PRAGMA foreign_keys = ON'),
+    onOpen: (d) async {
+      if (Sqflite.firstIntValue(
+            await d.rawQuery('SELECT COUNT(*) FROM mata_kuliah'),
+          ) ==
+          0) {
+        await isiDataDummy(d);
+      }
+    },
     onCreate: (d, _) async {
       const fk =
           'matkul_id INTEGER NOT NULL REFERENCES mata_kuliah(id) ON DELETE CASCADE';
