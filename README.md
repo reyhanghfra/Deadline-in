@@ -1,17 +1,24 @@
-# deadline_in
+# Deadline.in
 
-A new Flutter project.
+Aplikasi pengelola tugas, jadwal kuliah, dan catatan mahasiswa (Flutter + SQLite offline).
+Projek UAS Pemrograman Berbasis Mobile 2026/2027, projek baru (bukan lanjutan UTS).
 
-## Getting Started
+## Anggota
+- Reyhan Ghofar Anggoro (2410631170103)
+- Octavian Sinar Ramadhan (2410631170043)
 
-This project is a starting point for a Flutter application.
+## Fitur
+CRUD Tugas, Matkul, Jadwal, Catatan · database SQLite 4 tabel berelasi ·
+sisa waktu dan status "Terlambat" otomatis · filter tugas · ringkasan Beranda.
 
-A few resources to get you started if this is your first Flutter project:
+## Cara menjalankan
+Prasyarat: Flutter 3.41.9 (Dart ^3.13.5), emulator Android atau Chrome.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+    flutter pub get
+    flutter run              # Android
+    flutter run -d chrome    # Web
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Data contoh terisi otomatis saat aplikasi pertama kali dibuka.
+
+## Struktur
+lib/ (kode utama) · lib/screens/ (Beranda, Jadwal, Catatan) · database_helper.dart (4 tabel)
