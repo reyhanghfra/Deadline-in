@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../database_helper.dart';
 import '../../helpers.dart';
 import '../../models.dart';
+import '../../tugas_page.dart';
 import '../jadwal/jadwal_data.dart';
 import '../matkul_cache.dart';
 
@@ -417,12 +418,23 @@ class _BerandaScreenState extends State<BerandaScreen> {
     return sisa.inHours < 48 ? _kuning : _biru;
   }
 
+  Future<void> _bukaDetail(Tugas t) async {
+    final mk = {for (final m in MatkulCache.semua) m.id!: m};
+    final berubah = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => TugasDetail(t: t, mk: mk)),
+    );
+    if (berubah == true) _muat();
+  }
+
   Widget _kartuTugas(Tugas t) {
     final matkul = MatkulCache.cari(t.matkulId);
     final warnaMk = warnaMatkul(matkul);
     final warnaTenggat = _warnaDeadline(t);
 
-    return Container(
+    return GestureDetector(
+      onTap: () => _bukaDetail(t),
+      child: Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -502,6 +514,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
           ),
         ],
       ),
-    );
+    ));
   }
 }

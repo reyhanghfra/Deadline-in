@@ -13,7 +13,7 @@ Future<void> isiDataDummy(Database d) async {
       'Dr. Hendra Gunawan, M.Kom.',
       0xFF3B82F6,
     ),
-    ('Blockchain', 'IF-404', 3, 'Adhi Rizal, S.Pd., M.T.', 0xFF22C55E),
+    ('Blockchain', 'IF-404', 3, 'Dimas Pratama, S.Pd., M.T.', 0xFF22C55E),
     (
       'Komputer dan Masyarakat',
       'IF-206',
@@ -25,18 +25,12 @@ Future<void> isiDataDummy(Database d) async {
       'Pemrograman Berbasis Mobile',
       'IF-401',
       3,
-      'Purwantoro, S.Kom., M.Kom.',
+      'Aditya Bagus, S.Kom., M.Kom.',
       0xFF4F46E5,
     ),
     ('Technopreneur', 'IF-308', 2, 'Rizky Pratama, S.E., M.M.', 0xFFB45309),
-    (
-      'Data Mining',
-      'IF-402',
-      3,
-      'Betha Nurina Sari, S.Kom., M.Kom.',
-      0xFF3B82F6,
-    ),
-    ('Etika Profesi', 'IF-403', 2, 'Aries Suharho, S.Si., M.Kom', 0xFFF97316),
+    ('Data Mining', 'IF-402', 3, 'Claudia Putri, S.Kom., M.Kom.', 0xFF3B82F6),
+    ('Etika Profesi', 'IF-403', 2, 'Budi Santoso, S.Si., M.Kom', 0xFFF97316),
     ('Cloud Computing', 'IF-407', 3, 'Ir. Budi Wicaksono, M.T.', 0xFF22C55E),
   ];
   final id = <int>[];
